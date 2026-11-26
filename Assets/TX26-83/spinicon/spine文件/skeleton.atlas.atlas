@@ -1,0 +1,55 @@
+
+skeleton.png
+size: 256,256
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+Border2
+  rotate: false
+  xy: 2, 154
+  size: 97, 100
+  orig: 97, 100
+  offset: 0, 0
+  index: -1
+E
+  rotate: false
+  xy: 101, 177
+  size: 77, 77
+  orig: 77, 77
+  offset: 0, 0
+  index: -1
+StarLight
+  rotate: false
+  xy: 180, 204
+  size: 50, 50
+  orig: 50, 50
+  offset: 0, 0
+  index: -1
+arrow
+  rotate: true
+  xy: 180, 174
+  size: 28, 34
+  orig: 28, 34
+  offset: 0, 0
+  index: -1
+f part
+  rotate: false
+  xy: 101, 149
+  size: 26, 26
+  orig: 26, 26
+  offset: 0, 0
+  index: -1
+star
+  rotate: false
+  xy: 2, 71
+  size: 77, 81
+  orig: 77, 81
+  offset: 0, 0
+  index: -1
+wheel
+  rotate: false
+  xy: 2, 2
+  size: 67, 67
+  orig: 67, 67
+  offset: 0, 0
+  index: -1
