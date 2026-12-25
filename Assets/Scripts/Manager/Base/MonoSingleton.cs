@@ -5,15 +5,24 @@ using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T>
+public abstract class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T>
 {
+    private static InitializeStatus initializeStatus;
+    private static bool isApplicationQuit;
+
     public static T Instance
     {
         get
         {
+            if (initializeStatus != InitializeStatus.None && initializeStatus != InitializeStatus.Initialized)
+            {
+                throw new InvalidOperationException("单例未创建成功");
+            }
+
             if (instance == null && !singletonMappings.TryGetValue(SelfType, out GameObject _))
             {
                 Create();
+                return null;
             }
 
             return instance;
@@ -21,7 +30,7 @@ public class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T>
     }
 
     private static T instance;
-    private static Dictionary<Type, GameObject> singletonMappings = new();
+    internal static Dictionary<Type, GameObject> singletonMappings = new();
     private static GameObject Prefab => GlobalHandler.Bootstrap.GetPrefab<T>();
     private static Type SelfType => typeof(T);
 
@@ -30,13 +39,18 @@ public class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T>
         if (instance != null && instance != this)
         {
             Destroy(gameObject);
+            return;
         }
+
+        instance = (T)this;
+        initializeStatus = InitializeStatus.Initialized;
     }
 
     private static void Create()
     {
         string prefabName = typeof(T).Name;
-        GameObject obj = null;
+        GameObject obj;
+        T reference;
         if (Prefab != null)
         {
             obj = Instantiate(Prefab);
@@ -50,20 +64,29 @@ public class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T>
                 throw new InvalidOperationException($"[{prefabName}]预制体应当是失活的");
             }
 
-            instance = component;
+            reference = component;
         }
         else
         {
             obj = new();
             obj.SetActive(false);
-            instance = obj.AddComponent<T>();
+            reference = obj.AddComponent<T>();
         }
 
-        Bootstrap.AddInitializer<T>(instance.Initialize());
+        initializeStatus = InitializeStatus.Loading;
+        Bootstrap.AddInitializer<T>(reference.Initialize);
         singletonMappings.Add(SelfType, obj);
         obj.name = prefabName;
         DontDestroyOnLoad(obj);
     }
 
-    protected virtual UniTask Initialize() => UniTask.CompletedTask;
+    protected virtual UniTask Initialize()
+    {
+        return UniTask.CompletedTask;
+    }
+
+    private void OnApplicationQuit()
+    {
+        isApplicationQuit = true;
+    }
 }

@@ -2,14 +2,19 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
+/// <summary>
+/// 用于拉起所有MonoBehaviour单例
+/// </summary>
 public class Bootstrap : MonoBehaviour
 {
-    [SerializeField] List<GameObject> singletonPrefabs;
-    internal static UniTaskCompletionSource OnMonoSingletonsInitialized = new();
-    private static List<UniTask> OnSingletonInitialize = new();
+    public static UniTask OnMonoSingletonsInitialized => InitMonoSingletonsCompletionSource.Task;
+    [SerializeField] private List<GameObject> singletonPrefabs;
+    private static readonly UniTaskCompletionSource InitMonoSingletonsCompletionSource = new();
+    private static List<Func<UniTask>> SingletonInitializers = new();
     private static List<GameObject> singletons = new();
 
     private async UniTaskVoid Awake()
@@ -17,16 +22,19 @@ public class Bootstrap : MonoBehaviour
         await GlobalHandler.OnCsharpSingletonsInitialized.Task;
         DontDestroyOnLoad(this.gameObject);
         CreateInstances();
-        if (OnSingletonInitialize.Any())
+        if (SingletonInitializers.Any())
         {
             try
             {
-                await UniTask.WhenAll(OnSingletonInitialize);
+                foreach (var initializer in SingletonInitializers)
+                {
+                    await initializer.Invoke();
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                OnMonoSingletonsInitialized.TrySetException(ex);
+                InitMonoSingletonsCompletionSource.TrySetException(ex);
                 throw;
             }
 
@@ -36,7 +44,8 @@ public class Bootstrap : MonoBehaviour
             }
         }
 
-        OnMonoSingletonsInitialized.TrySetResult();
+        InitMonoSingletonsCompletionSource.TrySetResult();
+        await GameManager.Instance.InitGame();
     }
 
     /// <summary>
@@ -52,8 +61,10 @@ public class Bootstrap : MonoBehaviour
 
     private void CreateInstance<T>() where T : MonoSingleton<T>
     {
-        T instance = MonoSingleton<T>.Instance;
-        singletons.Add(instance.gameObject);
+        Type type = typeof(T);
+        _ = MonoSingleton<T>.Instance;
+        GameObject obj = MonoSingleton<T>.singletonMappings[type];
+        singletons.Add(obj);
     }
 
     internal GameObject GetPrefab<T>() where T : MonoSingleton<T>
@@ -61,9 +72,9 @@ public class Bootstrap : MonoBehaviour
         return singletonPrefabs.FirstOrDefault(prefab => prefab.name == typeof(T).Name);
     }
 
-    internal static void AddInitializer<T>(UniTask initializer) where T : MonoSingleton<T>
+    internal static void AddInitializer<T>(Func<UniTask> initializer) where T : MonoSingleton<T>
     {
-        OnSingletonInitialize.Add(initializer);
+        SingletonInitializers.Add(initializer);
     }
 
 #if UNITY_EDITOR
